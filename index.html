@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopify → Meta 受眾轉換工具</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f4f0;
+    color: #1a1a1a;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 680px;
+  }
+
+  header {
+    margin-bottom: 32px;
+  }
+
+  header h1 {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    color: #1a1a1a;
+  }
+
+  header p {
+    font-size: 14px;
+    color: #666;
+    margin-top: 6px;
+    line-height: 1.6;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    border: 1px solid #e5e3dd;
+    padding: 28px;
+    margin-bottom: 16px;
+  }
+
+  .drop-zone {
+    border: 1.5px dashed #ccc;
+    border-radius: 10px;
+    padding: 40px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: #fafaf8;
+  }
+
+  .drop-zone:hover, .drop-zone.over {
+    border-color: #1a1a1a;
+    background: #f0efe9;
+  }
+
+  .drop-zone .icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .drop-zone h2 {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+
+  .drop-zone p {
+    font-size: 13px;
+    color: #888;
+    line-height: 1.6;
+  }
+
+  .drop-zone .formats {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #aaa;
+  }
+
+  .formats span {
+    display: inline-block;
+    background: #f0efe9;
+    border-radius: 4px;
+    padding: 2px 8px;
+    margin: 0 3px;
+    font-weight: 500;
+    color: #555;
+  }
+
+  #file-input { display: none; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .stat {
+    background: #f5f4f0;
+    border-radius: 10px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+
+  .stat .n {
+    font-size: 26px;
+    font-weight: 600;
+    color: #1a1a1a;
+    line-height: 1;
+  }
+
+  .stat .l {
+    font-size: 11px;
+    color: #888;
+    margin-top: 5px;
+    line-height: 1.3;
+  }
+
+  .section-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+
+  .log-box {
+    background: #f5f4f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    color: #666;
+    max-height: 160px;
+    overflow-y: auto;
+    line-height: 2;
+    margin-bottom: 20px;
+  }
+
+  .log-box .ok { color: #2d7d46; }
+  .log-box .warn { color: #b45309; }
+  .log-box .info { color: #1d4ed8; }
+
+  .preview-wrap {
+    overflow-x: auto;
+    margin-bottom: 24px;
+    border-radius: 8px;
+    border: 1px solid #e5e3dd;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  th {
+    background: #f5f4f0;
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 500;
+    color: #666;
+    border-bottom: 1px solid #e5e3dd;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #f0efe9;
+    color: #1a1a1a;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  button {
+    flex: 1;
+    padding: 11px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+    background: #fff;
+    color: #1a1a1a;
+    cursor: pointer;
+    transition: background 0.15s;
+    font-family: inherit;
+  }
+
+  button:hover { background: #f5f4f0; }
+
+  button.primary {
+    background: #1a1a1a;
+    color: #fff;
+    border-color: #1a1a1a;
+  }
+
+  button.primary:hover { background: #333; }
+
+  .error-box {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #b91c1c;
+    margin-top: 12px;
+    display: none;
+  }
+
+  .hidden { display: none !important; }
+
+  .how-to {
+    background: #f5f4f0;
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+
+  .how-to h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 8px;
+  }
+
+  .how-to ol {
+    padding-left: 18px;
+    font-size: 13px;
+    color: #666;
+    line-height: 2;
+  }
+
+  .how-to ol li code {
+    background: #e8e7e1;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 12px;
+    font-family: 'SF Mono', monospace;
+    color: #333;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Shopify → Meta 受眾轉換工具</h1>
+    <p>上傳 Shopify 匯出的顧客檔案，自動轉換成可直接匯入 Meta 廣告的格式</p>
+  </header>
+
+  <div class="how-to">
+    <h3>使用步驟</h3>
+    <ol>
+      <li>Shopify 後台 → <code>Customers</code> → <code>Export</code> → <code>All customers</code> → 下載</li>
+      <li>將下載的檔案拖曳到下方區域（支援 .xlsx 和 .csv）</li>
+      <li>確認轉換結果後，點「下載 Meta 受眾檔案」</li>
+      <li>Meta 廣告後台 → 受眾 → 建立自訂受眾 → 匯入檔案</li>
+    </ol>
+  </div>
+
+  <!-- 上傳區 -->
+  <div class="card" id="upload-card">
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <span class="icon">📂</span>
+      <h2>拖曳或點擊上傳</h2>
+      <p>Shopify 匯出的顧客檔案</p>
+      <div class="formats">
+        <span>.xlsx</span>
+        <span>.csv</span>
+      </div>
+    </div>
+    <input type="file" id="file-input" accept=".csv,.xlsx,.xls">
+    <div class="error-box" id="error-msg"></div>
+  </div>
+
+  <!-- 結果區 -->
+  <div class="card hidden" id="result-card">
+    <div class="stats">
+      <div class="stat"><div class="n" id="s-total">0</div><div class="l">匯入<br>筆數</div></div>
+      <div class="stat"><div class="n" id="s-out">0</div><div class="l">成功<br>轉換</div></div>
+      <div class="stat"><div class="n" id="s-phone">0</div><div class="l">電話<br>標準化</div></div>
+      <div class="stat"><div class="n" id="s-skip">0</div><div class="l">略過<br>（無資料）</div></div>
+    </div>
+
+    <div class="section-label">轉換紀錄</div>
+    <div class="log-box" id="log-box"></div>
+
+    <div class="section-label">預覽（前 5 筆）</div>
+    <div class="preview-wrap">
+      <table id="preview-table"></table>
+    </div>
+
+    <div class="btn-row">
+      <button onclick="resetAll()">← 重新上傳</button>
+      <button class="primary" onclick="downloadXlsx()">下載 Meta 受眾檔案</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Meta 範本欄位順序 ──────────────────────────────────────
+const META_COLS = [
+  'email','phone','add_to_messaging_customer_base_for_whatsapp',
+  'madid','fn','ln','zip','ct','st','country',
+  'dob','doby','gen','age','uid'
+];
+
+let convertedRows = [];
+
+// ── 工具函式 ──────────────────────────────────────────────
+function isEmpty(v) {
+  if (v === null || v === undefined) return true;
+  return String(v).trim() === '' || String(v).trim().toLowerCase() === 'nan';
+}
+
+function normalizePhone(raw) {
+  if (isEmpty(raw)) return '';
+  let p = String(raw).trim().replace(/^'+/, '').trim();
+  if (!p) return '';
+  p = p.replace(/[\s\-\(\)]/g, '');
+  if (p.startsWith('+886')) return p;
+  if (p.startsWith('886'))  return '+' + p;
+  if (p.startsWith('0'))    return '+886' + p.slice(1);
+  if (p.startsWith('+'))    return p;
+  if (/^\d{8,}$/.test(p))   return '+886' + p;
+  return p;
+}
+
+// ── 主要轉換邏輯 ──────────────────────────────────────────
+function processRows(rows) {
+  const log = [], out = [];
+  let phoneFixed = 0, skipped = 0;
+
+  rows.forEach((r, i) => {
+    const rowNum = i + 2;
+    const email = isEmpty(r['Email']) ? '' : String(r['Email']).trim();
+
+    // 擇一：優先 Default Address Phone，空才用 Phone
+    const rawPhone = !isEmpty(r['Default Address Phone'])
+      ? r['Default Address Phone']
+      : (r['Phone'] || '');
+
+    const phone = normalizePhone(rawPhone);
+
+    if (!email && !phone) {
+      skipped++;
+      log.push(`<span class="warn">Row ${rowNum} 略過：${r['First Name']||''} ${r['Last Name']||''} — 無 email 也無電話</span>`);
+      return;
+    }
+
+    const origClean = String(rawPhone).replace(/^'+/, '').trim();
+    if (phone && origClean && origClean !== phone) {
+      phoneFixed++;
+      log.push(`<span class="ok">Row ${rowNum}: ${r['First Name']||''} ${r['Last Name']||''} — ${origClean} → ${phone}</span>`);
+    }
+
+    out.push({
+      email,
+      phone,
+      add_to_messaging_customer_base_for_whatsapp: '',
+      madid: '',
+      fn: isEmpty(r['First Name']) ? '' : String(r['First Name']).trim(),
+      ln: isEmpty(r['Last Name'])  ? '' : String(r['Last Name']).trim(),
+      zip: String(r['Default Address Zip'] || '').replace(/\.0$/, '').trim(),
+      ct:  isEmpty(r['Default Address City']) ? '' : String(r['Default Address City']).trim(),
+      st: '',
+      country: isEmpty(r['Default Address Country Code']) ? 'TW' : String(r['Default Address Country Code']).trim(),
+      dob: '', doby: '', gen: '', age: '', uid: ''
+    });
+  });
+
+  return { out, phoneFixed, skipped, log };
+}
+
+// ── 顯示結果 ──────────────────────────────────────────────
+function showResults(rows) {
+  const { out, phoneFixed, skipped, log } = processRows(rows);
+  convertedRows = out;
+
+  document.getElementById('s-total').textContent  = rows.length;
+  document.getElementById('s-out').textContent    = out.length;
+  document.getElementById('s-phone').textContent  = phoneFixed;
+  document.getElementById('s-skip').textContent   = skipped;
+
+  const logBox = document.getElementById('log-box');
+  logBox.innerHTML = log.length
+    ? log.slice(0, 100).join('<br>')
+    : '<span class="info">所有電話格式正確，無需修改</span>';
+
+  // 預覽表格（顯示主要欄位）
+  const previewCols = ['email','phone','fn','ln','zip','ct','country'];
+  let html = '<tr>' + previewCols.map(c => `<th>${c}</th>`).join('') + '</tr>';
+  out.slice(0, 5).forEach(r => {
+    html += '<tr>' + previewCols.map(c =>
+      `<td title="${r[c]||''}">${r[c] || '<span style="color:#bbb">—</span>'}</td>`
+    ).join('') + '</tr>';
+  });
+  document.getElementById('preview-table').innerHTML = html;
+
+  document.getElementById('upload-card').classList.add('hidden');
+  document.getElementById('result-card').classList.remove('hidden');
+}
+
+// ── 下載 xlsx（符合 Meta 範本格式）─────────────────────────
+function downloadXlsx() {
+  if (!convertedRows.length) return;
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([]);
+
+  // 第 1 行：Meta 範本標題
+  XLSX.utils.sheet_add_aoa(ws, [
+    ['example_messaging_contacts_file (1)', ...Array(META_COLS.length - 1).fill(null)],
+    META_COLS
+  ], { origin: 'A1' });
+
+  // 第 3 行起：資料，電話欄強制文字避免 + 被吃掉
+  convertedRows.forEach((r, rowIdx) => {
+    META_COLS.forEach((c, colIdx) => {
+      const cellRef = XLSX.utils.encode_cell({ r: rowIdx + 2, c: colIdx });
+      const val = r[c] || null;
+      if (c === 'phone' && val) {
+        ws[cellRef] = { t: 's', v: val };
+      } else {
+        ws[cellRef] = val !== null ? { t: 's', v: String(val) } : { t: 'z', v: '' };
+      }
+    });
+  });
+
+  const lastRow = convertedRows.length + 2;
+  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: lastRow, c: META_COLS.length - 1 } });
+
+  // 設定欄寬
+  ws['!cols'] = [
+    {wch:28},{wch:18},{wch:38},{wch:36},
+    {wch:12},{wch:12},{wch:10},{wch:16},
+    {wch:8},{wch:10},{wch:10},{wch:8},
+    {wch:6},{wch:6},{wch:14}
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, '工作表 1 - example_messaging_conta');
+  XLSX.writeFile(wb, 'meta_audience.xlsx');
+}
+
+// ── 讀取檔案 ──────────────────────────────────────────────
+function readFile(file) {
+  hideError();
+  const name = file.name.toLowerCase();
+  const isXlsx = name.endsWith('.xlsx') || name.endsWith('.xls');
+  const isCsv  = name.endsWith('.csv');
+
+  if (!isXlsx && !isCsv) {
+    showError('請上傳 .xlsx 或 .csv 格式的檔案');
+    return;
+  }
+
+  const reader = new FileReader();
+
+  if (isXlsx) {
+    reader.onload = e => {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', raw: false });
+
+        // 找有資料的 sheet（優先找有 Customer ID 或 Email 的）
+        let targetSheet = wb.SheetNames[0];
+        for (const sn of wb.SheetNames) {
+          const ws = wb.Sheets[sn];
+          if (!ws['!ref']) continue;
+          const range = XLSX.utils.decode_range(ws['!ref']);
+          if (range.e.r > 2) { targetSheet = sn; break; }
+        }
+
+        const ws   = wb.Sheets[targetSheet];
+        const raw  = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        // 找標題列（有 Customer ID 或 Email 的那行）
+        let headerIdx = 0;
+        for (let i = 0; i < Math.min(raw.length, 5); i++) {
+          if (raw[i].includes('Customer ID') || raw[i].includes('Email')) {
+            headerIdx = i; break;
+          }
+        }
+
+        const headers = raw[headerIdx].map(h => String(h).trim());
+        const rows = raw.slice(headerIdx + 1)
+          .filter(r => r.some(c => c !== ''))
+          .map(r => {
+            const obj = {};
+            headers.forEach((h, idx) => { obj[h] = r[idx] !== undefined ? r[idx] : ''; });
+            return obj;
+          });
+
+        if (!rows.length) { showError('檔案內找不到資料，請確認是 Shopify 顧客匯出檔'); return; }
+        showResults(rows);
+      } catch (err) {
+        showError('無法讀取檔案：' + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+
+  } else {
+    reader.onload = e => {
+      try {
+        const text = e.target.result;
+        const lines = text.trim().split(/\r?\n/);
+        if (lines.length < 2) { showError('CSV 內容太少，請確認檔案'); return; }
+
+        function splitCSVLine(line) {
+          const res = []; let cur = '', inQ = false;
+          for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (c === '"' && !inQ) { inQ = true; continue; }
+            if (c === '"' && inQ) {
+              if (line[i+1] === '"') { cur += '"'; i++; } else inQ = false;
+              continue;
+            }
+            if (c === ',' && !inQ) { res.push(cur); cur = ''; continue; }
+            cur += c;
+          }
+          res.push(cur); return res;
+        }
+
+        const headers = splitCSVLine(lines[0]).map(h => h.trim().replace(/^"+|"+$/g, ''));
+        const rows = lines.slice(1)
+          .filter(l => l.trim())
+          .map(l => {
+            const vals = splitCSVLine(l);
+            const obj = {};
+            headers.forEach((h, idx) => { obj[h] = (vals[idx] || '').trim(); });
+            return obj;
+          });
+
+        if (!rows.length) { showError('CSV 無法解析，請確認格式'); return; }
+        showResults(rows);
+      } catch (err) {
+        showError('讀取 CSV 失敗：' + err.message);
+      }
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+}
+
+// ── 重置 ──────────────────────────────────────────────────
+function resetAll() {
+  convertedRows = [];
+  document.getElementById('file-input').value = '';
+  hideError();
+  document.getElementById('upload-card').classList.remove('hidden');
+  document.getElementById('result-card').classList.add('hidden');
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('error-msg').style.display = 'none';
+}
+
+// ── 拖曳事件 ──────────────────────────────────────────────
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('over');
+  if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+});
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) readFile(e.target.files[0]);
+});
+</script>
+</body>
+</html>
